@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Desafio Biblico 2.0</title>
+    <style>
+        /* Remove scroll e bloqueia gestos de scroll/zoom */
+        html, body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            height: 100%;
+            width: 100%;
+            touch-action: none;
+            -webkit-user-select: none; /* evita seleção de texto no móvel */
+            -webkit-tap-highlight-color: transparent; /* remove highlight no toque */
+            background: #1a1a1a;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        .loading-screen {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .progress-container {
+            width: 60%;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 20px;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #ff4e50, #f9d423);
+            transition: width 0.3s ease;
+            border-radius: 10px;
+        }
+
+        .login-screen {
+            background: url('https://i.ibb.co/GQNTZ5TH/tema-do-jogo-desafio.png') center/cover no-repeat;
+            width: 100%;
+            height: 100vh;
+            display: none;
+            padding: 30px 20px 20px;
+            box-sizing: border-box;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .login-container {
+            background: rgba(0,0,0,0.7);
+            padding: 2rem;
+            border-radius: 15px;
+            max-width: 300px;
+            width: 100%;
+        }
+
+        .admin-panel {
+            display: none;
+            padding: 20px;
+            width: 100%;
+            max-width: 800px;
+            overflow-y: auto;
+            height: 100vh;
+            box-sizing: border-box;
+            background: #111;
+            border-radius: 10px;
+        }
+
+        .question-manager {
+            background: #222;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .game-screen {
+            display: none;
+            width: 100%;
+            max-width: 800px;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .question-card {
+            background: #333;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .timer {
+            font-size: 2em;
+            color: #ff4e50;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .ranking {
+            background: #222;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            max-width: 800px;
+            display: none;
+            overflow-y: auto;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #ff4e50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 0;
+            width: 100%;
+            max-width: 300px;
+        }
+
+        input, textarea {
+            padding: 10px;
+            margin: 10px 0;
+            width: 100%;
+            background: #333;
+            border: 1px solid #555;
+            color: white;
+            border-radius: 5px;
+            font-size: 1em;
+        }
+
+        .option-btn {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            background: #444;
+            border: 1px solid #666;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+        }
+
+        .option-btn.correct {
+            background: #27ae60;
+        }
+
+        .option-btn.wrong {
+            background: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-screen" id="loading">
+        <h1>Iniciando..</h1>
+        <div class="progress-container"><div class="progress-bar" id="progress"></div></div>
+    </div>
+
+    <div class="login-screen" id="login">
+        <div class="login-container">
+            <h2>Sejam Bem vindos maninhos(a) </h2>
+            <input type="text" id="username" placeholder="Nome de usuário" oninput="toggleAdminPass()" autocomplete="off" />
+            <input type="password" id="adminpass" placeholder="Senha de admin" style="display:none;" />
+            <button onclick="handleLogin()">Entrar</button>
+        </div>
+    </div>
+
+    <div class="admin-panel" id="admin">
+        <h1>Painel Admin</h1>
+        <div class="question-manager">
+            <h3>Gerenciar Perguntas</h3>
+            <input type="text" id="questionInput" placeholder="Digite a pergunta" />
+            <textarea id="optionsInput" placeholder="Opções separadas por vírgula"></textarea>
+            <input type="number" id="correctAnswerInput" placeholder="Número da resposta correta (1-4)">
+            <button onclick="addQuestion()">Adicionar Pergunta</button>
+            <div id="questionsList"></div>
+        </div>
+        <button onclick="showRanking()">Ver Ranking</button>
+        <button onclick="resetRanking()">Zerar Ranking</button>
+    </div>
+
+    <div class="game-screen" id="game">
+        <div class="question-card">
+            <h2 id="currentQuestion">Pergunta aqui</h2>
+            <div class="timer" id="timer">20</div>
+            <div id="optionsContainer"></div>
+            <div id="scoreDisplay"></div>
+        </div>
+    </div>
+
+    <div class="ranking" id="ranking">
+        <h2>Ranking</h2>
+        <div id="rankingList"></div>
+        <button onclick="backToAdmin()">Voltar ao Painel Admin</button>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAhnYitTIrXtVnf41R8i_3jcCM5tNExn1c",
+            authDomain: "quiz-9f0b6.firebaseapp.com",
+            projectId: "quiz-9f0b6",
+            storageBucket: "quiz-9f0b6.firebasestorage.app",
+            messagingSenderId: "973913074277",
+            appId: "1:973913074277:web:b3c748da6b5e088b25b48c"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        let currentUser = '', score = 0, questions = [], currentQuestionIndex = 0, timerInterval, timeLeft = 20;
+
+        let progress = 0;
+        const progressBar = document.getElementById('progress');
+        const loadingInterval = setInterval(() => {
+            progress += Math.random() * 5;
+            if(progress >= 100) {
+                clearInterval(loadingInterval);
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('login').style.display = 'flex';
+            }
+            progressBar.style.width = `${Math.min(progress, 100)}%`;
+        }, 100);
+
+        function toggleAdminPass() {
+            const username = document.getElementById('username').value.trim().toLowerCase();
+            document.getElementById('adminpass').style.display = username === 'desafio' ? 'block' : 'none';
+        }
+
+        async function handleLogin() {
+            const username = document.getElementById('username').value.trim();
+            const adminPass = document.getElementById('adminpass').value;
+
+            if(username.toLowerCase() === 'desafio') {
+                if(adminPass === 'felipe##') {
+                    document.getElementById('login').style.display = 'none';
+                    document.getElementById('admin').style.display = 'block';
+                    loadQuestions();
+                } else alert('Senha de admin incorreta!');
+            } else if(username) {
+                currentUser = username;
+                await createUserIfNotExists(username);
+                document.getElementById('login').style.display = 'none';
+                startGame();
+            } else alert('Digite seu nome de usuário');
+        }
+
+        async function createUserIfNotExists(username) {
+            const userRef = db.collection("users").doc(username);
+            const docSnap = await userRef.get();
+            if (!docSnap.exists) await userRef.set({ score: 0, answered: [] });
+        }
+
+        function loadQuestions() {
+            const container = document.getElementById('questionsList');
+            db.collection("questions").onSnapshot(snapshot => {
+                container.innerHTML = '';
+                snapshot.forEach(doc => {
+                    const q = doc.data();
+                    container.innerHTML += `<strong>${q.question}</strong> - Resposta: ${q.correctAnswer+1} <button onclick="deleteQuestion('${doc.id}')">Excluir</button><br>`;
+                });
+            });
+        }
+
+        function addQuestion() {
+            const q = document.getElementById('questionInput').value.trim();
+            const opts = document.getElementById('optionsInput').value.split(',').map(o => o.trim());
+            const correct = parseInt(document.getElementById('correctAnswerInput').value) - 1;
+            if(!q || opts.length < 2 || isNaN(correct)) return alert("Preencha tudo corretamente");
+            db.collection("questions").add({ question: q, options: opts, correctAnswer: correct });
+            document.getElementById('questionInput').value = '';
+            document.getElementById('optionsInput').value = '';
+            document.getElementById('correctAnswerInput').value = '';
+        }
+
+        function deleteQuestion(id) { db.collection("questions").doc(id).delete(); }
+
+        async function startGame() {
+            const userDoc = await db.collection("users").doc(currentUser).get();
+            const answered = userDoc.data().answered || [];
+            const snapshot = await db.collection("questions").get();
+            questions = snapshot.docs.map(doc => doc.data()).filter(q => !answered.includes(q.question));
+            if (questions.length === 0) return alert('Você já respondeu todas as perguntas!');
+            score = userDoc.data().score || 0;
+            currentQuestionIndex = 0;
+            document.getElementById('game').style.display = 'block';
+            showQuestion();
+        }
+
+        function showQuestion() {
+            if(currentQuestionIndex >= questions.length) return endGame();
+            const q = questions[currentQuestionIndex];
+            document.getElementById('currentQuestion').textContent = q.question;
+            const optsContainer = document.getElementById('optionsContainer');
+            optsContainer.innerHTML = '';
+            q.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = opt;
+                btn.onclick = () => checkAnswer(i, q.correctAnswer);
+                optsContainer.appendChild(btn);
+            });
+            document.getElementById('scoreDisplay').textContent = `Pontuação: ${score}`;
+            startTimer();
+        }
+
+        function startTimer() {
+            timeLeft = 30;
+            document.getElementById('timer').textContent = timeLeft;
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                document.getElementById('timer').textContent = --timeLeft;
+                if(timeLeft <= 0) { clearInterval(timerInterval); currentQuestionIndex++; showQuestion(); }
+            }, 1000);
+        }
+
+        async function checkAnswer(selected, correct) {
+            const btns = document.querySelectorAll('.option-btn');
+            btns.forEach(b => b.disabled = true);
+            if(selected === correct) {
+                score++;
+                btns[selected].classList.add('correct');
+                await db.collection("users").doc(currentUser).update({
+                    score: firebase.firestore.FieldValue.increment(1),
+                    answered: firebase.firestore.FieldValue.arrayUnion(questions[currentQuestionIndex].question)
+                });
+            } else {
+                btns[selected].classList.add('wrong');
+                btns[correct].classList.add('correct');
+                await db.collection("users").doc(currentUser).update({
+                    answered: firebase.firestore.FieldValue.arrayUnion(questions[currentQuestionIndex].question)
+                });
+            }
+            setTimeout(() => { currentQuestionIndex++; clearInterval(timerInterval); showQuestion(); }, 1500);
+        }
+
+        function endGame() {
+            alert(`Fim do jogo! Sua pontuação: ${score}`);
+            document.getElementById('game').style.display = 'none';
+            document.getElementById('login').style.display = 'flex';
+        }
+
+        function showRanking() {
+            document.getElementById('admin').style.display = 'none';
+            document.getElementById('ranking').style.display = 'block';
+            db.collection("users").orderBy("score", "desc").onSnapshot(snapshot => {
+                let list = '', i = 1;
+                snapshot.forEach(doc => list += `${i++}. ${doc.id}: ${doc.data().score} pts<br>`);
+                document.getElementById('rankingList').innerHTML = list;
+            });
+        }
+
+        function backToAdmin() {
+            document.getElementById('ranking').style.display = 'none';
+            document.getElementById('admin').style.display = 'block';
+        }
+
+        async function resetRanking() {
+            if (confirm('ATENÇÃO: Essa ação APAGARÁ todo o ranking no Firebase! Deseja continuar?')) {
+                const promptConfirm = prompt('Digite "APAGAR" para confirmar a exclusão total do ranking:');
+                if (promptConfirm && promptConfirm.toUpperCase() === "APAGAR") {
+                    try {
+                        const snapshot = await db.collection("users").get();
+                        const batch = db.batch();
+
+                        snapshot.forEach(doc => {
+                            batch.delete(doc.ref);
+                        });
+
+                        await batch.commit();
+
+                        document.getElementById('rankingList').innerHTML = '';
+                        alert('Ranking apagado com sucesso!');
+                    } catch (error) {
+                        console.error("Erro ao apagar ranking:", error);
+                        alert('Ocorreu um erro ao apagar o ranking.');
+                    }
+                } else {
+                    alert('Confirmação incorreta. Ação cancelada.');
+                }
+            } else {
+                alert('Ação cancelada.');
+            }
+        }
+    </script>
+</body>
+</html>
+
